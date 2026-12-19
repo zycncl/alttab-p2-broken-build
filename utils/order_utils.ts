@@ -14,7 +14,7 @@ export type OrderTotals = {
   total: number
 }
 
-export function computeOrderTotals(lines: OrderLine[]): OrderTotals {
+export function calculateOrderTotal(lines: OrderLine[]): OrderTotals {
   let subtotal = 0
   lines.forEach((l) => {
     subtotal += l.price * l.quantity
@@ -35,6 +35,23 @@ export function computeOrderTotals(lines: OrderLine[]): OrderTotals {
     discount: round2(discount),
     total: round2(total),
   }
+}
+
+export const computeOrderTotals = calculateOrderTotal
+
+export type CancelEligibility = { ok: boolean; status?: number; error?: string }
+
+export function cancelEligibility(
+  order: { status: string; customerId: number } | null,
+  customerId: number,
+): CancelEligibility {
+  if (!order) return { ok: false, status: 404, error: 'Sipariş bulunamadı.' }
+  if (order.customerId !== customerId) return { ok: false, status: 404, error: 'Sipariş bulunamadı.' }
+  if (order.status === 'CANCELLED') return { ok: false, status: 409, error: 'Sipariş zaten iptal edilmiş.' }
+  if (order.status !== 'PENDING') {
+    return { ok: false, status: 400, error: 'Yalnızca hazırlanan siparişler iptal edilebilir.' }
+  }
+  return { ok: true }
 }
 
 export function order_status_label(status: string) {
