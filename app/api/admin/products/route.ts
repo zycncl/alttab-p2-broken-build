@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
+import { isAdmin } from '@/lib/admin'
 
 export const dynamic = 'force-dynamic'
 
+async function unauthorized() {
+  return (await isAdmin()) ? null : NextResponse.json({ error: 'Yetkisiz' }, { status: 401 })
+}
+
 export async function GET() {
+  const denied = await unauthorized()
+  if (denied) return denied
   const products = await prisma.product.findMany({ orderBy: { id: 'asc' } })
   return NextResponse.json(products)
 }
 
 export async function POST(req: Request) {
+  const denied = await unauthorized()
+  if (denied) return denied
   const body: any = await req.json()
   const product = await prisma.product.create({
     data: {
@@ -23,6 +32,8 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const denied = await unauthorized()
+  if (denied) return denied
   const body: any = await req.json()
   const product = await prisma.product.update({
     where: { id: Number(body.id) },

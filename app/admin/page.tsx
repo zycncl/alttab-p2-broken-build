@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ADMIN_PASSWORD } from '@/lib/config'
 import { formatTL } from '@/utils/money'
 
 export default function AdminPage() {
@@ -20,17 +19,34 @@ export default function AdminPage() {
 
   async function load() {
     const res = await fetch('/api/admin/products', { cache: 'no-store' })
+    if (res.status === 401) {
+      sessionStorage.removeItem('admin')
+      setAuthed(false)
+      return
+    }
     setProducts(await res.json())
   }
 
-  function login(e: any) {
+  async function login(e: any) {
     e.preventDefault()
-    if (pw === ADMIN_PASSWORD) {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw }),
+    })
+    if (res.ok) {
       sessionStorage.setItem('admin', '1')
       setAuthed(true)
     } else {
       setMsg('Hatalı şifre')
     }
+  }
+
+  async function logout() {
+    await fetch('/api/admin/login', { method: 'DELETE' })
+    sessionStorage.removeItem('admin')
+    setAuthed(false)
+    setProducts([])
   }
 
   async function saveStock(p: any) {
@@ -68,7 +84,12 @@ export default function AdminPage() {
 
   return (
     <div>
-      <h1>Ürün / Stok Yönetimi</h1>
+      <h1>
+        Ürün / Stok Yönetimi{' '}
+        <button className="secondary" onClick={logout} style={{ float: 'right' }}>
+          Çıkış
+        </button>
+      </h1>
       {msg && <div className="alert ok">{msg}</div>}
       <table>
         <thead>

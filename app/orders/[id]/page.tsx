@@ -14,13 +14,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   })
   if (!order) notFound()
 
-  const subtotal = order.items.reduce((s, it) => s + it.unitPrice * it.quantity, 0)
-  const kdv = Math.floor(subtotal * 0.2 * 100) / 100
-  let indirim = 0
-  if (subtotal > 1000) {
-    indirim = Math.floor((subtotal + kdv) * 0.1 * 100) / 100
-  }
-  const genelToplam = Math.floor((subtotal + kdv - indirim) * 100) / 100
+  const subtotal = order.subtotal
+  const kdv = order.tax
+  const indirim = order.discount
+  const genelToplam = order.total
 
   return (
     <div>
