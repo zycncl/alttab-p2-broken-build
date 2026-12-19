@@ -1,8 +1,11 @@
 import { notFound } from 'next/navigation'
+import { cookies } from 'next/headers'
 import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
 import { formatDate } from '@/helpers/date_helpers'
+import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import CancelOrderButton from '@/components/cancel_order_button'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +16,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     include: { items: { include: { product: true } }, customer: true },
   })
   if (!order) notFound()
+
+  const store = await cookies()
+  const customerId = Number(store.get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  if (order.customerId !== customerId) notFound()
 
   const subtotal = order.subtotal
   const kdv = order.tax
@@ -25,7 +32,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       <p className="muted">
         {formatDate(order.createdAt)} · {order.customer.full_name || order.customer.email} ·{' '}
         {order_status_label(order.status)}
+        {order.couponCode && <span className="muted"> · Kupon: {order.couponCode}</span>}
       </p>
+      {order.status === 'PENDING' && (
+        <p>
+          <CancelOrderButton orderId={order.id} />
+        </p>
+      )}
       <table>
         <thead>
           <tr>

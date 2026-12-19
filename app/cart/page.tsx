@@ -2,12 +2,24 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { formatTL } from '@/utils/money'
+import { formatTL, round2 } from '@/utils/money'
 import { calcCartTotal } from '@/helpers/cartHelpers'
+
+const COUPON_KEY = 'appliedCoupon'
 
 export default function CartPage() {
   const [items, setItems] = useState<any[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [couponInput, setCouponInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percent: number } | null>(null)
+  const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(COUPON_KEY)
+      if (saved) setAppliedCoupon(JSON.parse(saved))
+    } catch {}
+  }, [])
 
   async function load() {
     const res = await fetch('/api/cart', { cache: 'no-store' })
@@ -34,6 +46,34 @@ export default function CartPage() {
     load()
   }
 
+  async function applyCoupon(e: any) {
+    e.preventDefault()
+    setCouponMsg(null)
+    const res = await fetch('/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: couponInput }),
+    })
+    const data: any = await res.json().catch(() => ({}))
+    if (data.ok) {
+      const c = { code: data.code, percent: data.percent }
+      setAppliedCoupon(c)
+      localStorage.setItem(COUPON_KEY, JSON.stringify(c))
+      setCouponMsg({ ok: true, text: `${data.code} uygulandı (%${data.percent})` })
+      setCouponInput('')
+    } else {
+      setAppliedCoupon(null)
+      localStorage.removeItem(COUPON_KEY)
+      setCouponMsg({ ok: false, text: data.error || 'Kupon uygulanamadı.' })
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null)
+    localStorage.removeItem(COUPON_KEY)
+    setCouponMsg(null)
+  }
+
   if (!loaded) return <p className="muted">Yükleniyor...</p>
   if (items.length === 0)
     return (
@@ -45,7 +85,9 @@ export default function CartPage() {
       </div>
     )
 
-  const totals = calcCartTotal(items)
+  const baseTotals = calcCartTotal(items)
+  const totals = calcCartTotal(items, appliedCoupon?.percent ?? 0)
+  const couponDiscount = round2(totals.discount - baseTotals.discount)
 
   return (
     <div>
@@ -90,10 +132,21 @@ export default function CartPage() {
           <span>Ara toplam</span>
           <span>{formatTL(totals.subtotal)}</span>
         </div>
-        {totals.discount > 0 && (
+        {baseTotals.discount > 0 && (
           <div>
-            <span>İndirim (%10)</span>
-            <span>-{formatTL(totals.discount)}</span>
+            <span>İndirim</span>
+            <span>-{formatTL(baseTotals.discount)}</span>
+          </div>
+        )}
+        {appliedCoupon && couponDiscount > 0 && (
+          <div>
+            <span>
+              Kupon ({appliedCoupon.code}){' '}
+              <button className="secondary" onClick={removeCoupon} style={{ padding: '2px 8px', fontSize: 12 }}>
+                Kaldır
+              </button>
+            </span>
+            <span>-{formatTL(couponDiscount)}</span>
           </div>
         )}
         <div>
@@ -108,6 +161,17 @@ export default function CartPage() {
           <button style={{ width: '100%', marginTop: 10 }}>Siparişi tamamla</button>
         </Link>
       </div>
+
+      <form onSubmit={applyCoupon} className="row" style={{ maxWidth: 320, marginTop: 16 }}>
+        <input
+          value={couponInput}
+          onChange={(e) => setCouponInput(e.target.value)}
+          placeholder="Kupon kodu"
+          style={{ flex: 1 }}
+        />
+        <button type="submit">Uygula</button>
+      </form>
+      {couponMsg && <p className={couponMsg.ok ? 'alert ok' : 'alert err'}>{couponMsg.text}</p>}
     </div>
   )
 }
