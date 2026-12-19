@@ -21,4 +21,5 @@ input, select { padding: 7px; border: 1px solid #ccc; border-radius: 4px; }
 .alert.ok { background: #e3f4e1; }
 .alert.err { background: #fbe3e3; }
 .field-error { color: #b00020; font-size: 13px; margin: 2px 0 0; }
+tr.low-stock td { background: #fbe3e3; }
 form.row { display: flex; gap: 8px; margin-bottom: 16px; }

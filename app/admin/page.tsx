@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { formatTL } from '@/utils/money'
+import { isLowStock, lowStockProducts } from '@/helpers/stockHelpers'
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false)
   const [pw, setPw] = useState('')
   const [products, setProducts] = useState<any[]>([])
   const [msg, setMsg] = useState('')
+  const lowStock = lowStockProducts(products)
 
   useEffect(() => {
     if (sessionStorage.getItem('admin') === '1') setAuthed(true)
@@ -91,6 +93,12 @@ export default function AdminPage() {
         </button>
       </h1>
       {msg && <div className="alert ok">{msg}</div>}
+      {lowStock.length > 0 && (
+        <div className="alert err">
+          <strong>Düşük stok uyarısı:</strong>{' '}
+          {lowStock.map((p) => `${p.name} (${p.stock})`).join(', ')}
+        </div>
+      )}
       <table>
         <thead>
           <tr>
@@ -103,7 +111,7 @@ export default function AdminPage() {
         </thead>
         <tbody>
           {products.map((p) => (
-            <tr key={p.id}>
+            <tr key={p.id} className={isLowStock(Number(p.stock)) ? 'low-stock' : undefined}>
               <td>{p.id}</td>
               <td>{p.name}</td>
               <td>{p.category}</td>

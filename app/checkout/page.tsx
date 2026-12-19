@@ -15,8 +15,13 @@ export default function CheckoutPage() {
   const [orderId, setOrderId] = useState<number | null>(null)
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({})
   const [formError, setFormError] = useState<{ message: string; productName?: string } | null>(null)
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null)
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('appliedCoupon')
+      if (saved) setCoupon(JSON.parse(saved))
+    } catch {}
     fetch('/api/cart', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => setItems(d.items || []))
@@ -35,7 +40,7 @@ export default function CheckoutPage() {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: checked.name, email: checked.email }),
+        body: JSON.stringify({ name: checked.name, email: checked.email, couponCode: coupon?.code }),
       })
       const data: any = await res.json().catch(() => ({}))
 
@@ -50,6 +55,10 @@ export default function CheckoutPage() {
         message: data.error || 'Sipariş oluşturulamadı. Lütfen tekrar deneyin.',
         productName: typeof data.productName === 'string' ? data.productName : undefined,
       })
+      if (data.code === 'INVALID_COUPON') {
+        setCoupon(null)
+        localStorage.removeItem('appliedCoupon')
+      }
       setStatus('idle')
     } catch {
       setFormError({ message: 'Sipariş oluşturulurken beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.' })
@@ -57,7 +66,7 @@ export default function CheckoutPage() {
     }
   }
 
-  const totals = calcCartTotal(items)
+  const totals = calcCartTotal(items, coupon?.percent ?? 0)
 
   if (status === 'done' && orderId) {
     return (
@@ -77,6 +86,7 @@ export default function CheckoutPage() {
       <h1>Sipariş Oluştur</h1>
       <p>
         {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(totals.total)}</strong>
+        {coupon && <span className="muted"> (Kupon: {coupon.code})</span>}
       </p>
       {formError && (
         <div className="alert err" role="alert">

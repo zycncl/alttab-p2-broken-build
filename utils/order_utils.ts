@@ -1,4 +1,5 @@
 import { TAX_RATE, DISCOUNT_THRESHOLD, DISCOUNT_RATE } from '@/lib/config'
+import { applyCoupon } from '@/lib/pricing'
 import { round2 } from './money'
 
 export type OrderLine = {
@@ -14,7 +15,7 @@ export type OrderTotals = {
   total: number
 }
 
-export function calculateOrderTotal(lines: OrderLine[]): OrderTotals {
+export function calculateOrderTotal(lines: OrderLine[], couponPercent = 0): OrderTotals {
   let subtotal = 0
   lines.forEach((l) => {
     subtotal += l.price * l.quantity
@@ -27,6 +28,12 @@ export function calculateOrderTotal(lines: OrderLine[]): OrderTotals {
   if (subtotal > DISCOUNT_THRESHOLD) {
     discount = total * DISCOUNT_RATE
     total = total - discount
+  }
+
+  if (couponPercent > 0) {
+    const couponDiscount = round2(applyCoupon(total, couponPercent))
+    discount = round2(discount + couponDiscount)
+    total = round2(total - couponDiscount)
   }
 
   return {

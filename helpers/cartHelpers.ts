@@ -1,8 +1,9 @@
 import { calculateOrderTotal } from '@/utils/order_utils'
 
-export function calcCartTotal(items: any[]) {
+export function calcCartTotal(items: any[], couponPercent = 0) {
   return calculateOrderTotal(
     items.map((i) => ({ price: i.product.price, quantity: i.quantity })),
+    couponPercent,
   )
 }
 

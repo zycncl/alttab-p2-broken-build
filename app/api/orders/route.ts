@@ -5,6 +5,7 @@ import { getCart, saveCart } from '@/lib/cart'
 import { calculateOrderTotal } from '@/utils/order_utils'
 import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
 import { findInsufficientStock, hasCheckoutFieldErrors, validateCheckoutFields } from '@/helpers/checkoutHelpers'
+import { validateCouponCode, normalizeCouponCode } from '@/lib/coupons'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,7 +79,17 @@ export async function POST(req: Request) {
       const p = byId.get(l.productId)!
       return { productId: p.id, price: p.price, quantity: l.quantity }
     })
-    const totals = calculateOrderTotal(orderLines)
+    let totals = calculateOrderTotal(orderLines)
+
+    let couponCode: string | null = null
+    if (body.couponCode && String(body.couponCode).trim()) {
+      const check = await validateCouponCode(String(body.couponCode), totals.total)
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error, code: 'INVALID_COUPON' }, { status: 400 })
+      }
+      couponCode = normalizeCouponCode(String(body.couponCode))
+      totals = calculateOrderTotal(orderLines, check.coupon!.percent)
+    }
 
     let customer = await prisma.customer.findUnique({ where: { email: checked.email } })
     if (!customer) {
@@ -90,6 +101,7 @@ export async function POST(req: Request) {
         data: {
           customerId: customer!.id,
           status: 'PENDING',
+          couponCode,
           subtotal: totals.subtotal,
           discount: totals.discount,
           tax: totals.tax,
